@@ -5,7 +5,8 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  DEFAULTS, LIMITS, VALUE_OPTIONS, BOOLEAN_OPTIONS, HELP_OPTIONS, HELP,
+  DEFAULTS, LIMITS, VALUE_OPTIONS, BOOLEAN_OPTIONS, HELP_OPTIONS,
+  GIT_ENV_VARIABLES, HELP,
 } = require('./constants');
 
 function parseArgs(args) {
@@ -37,9 +38,23 @@ function parseArgs(args) {
   return options;
 }
 
+function git(repo, args, env = {}) {
+  const cleanEnv = { ...process.env };
+  for (const key of GIT_ENV_VARIABLES) delete cleanEnv[key];
+  Object.assign(cleanEnv, env);
+
+  const result = spawnSync('git', ['-C', repo, ...args], {
+    encoding: 'utf8', env: cleanEnv, maxBuffer: 10 * 1024 * 1024,
+  });
+  if (result.error) throw new Error(`Could not run Git: ${result.error.message}`);
+  if (result.status !== 0) throw new Error((result.stderr || result.stdout || 'Git command failed').trim());
+  return result.stdout.trim();
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return process.stdout.write(HELP);
+  git('.', ['--version']);
   throw new Error('Project setup is incomplete.');
 }
 
