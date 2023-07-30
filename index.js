@@ -51,10 +51,28 @@ function git(repo, args, env = {}) {
   return result.stdout.trim();
 }
 
+
+function checkRepo(input) {
+  if (!input) throw new Error('--repo is required.');
+  const requested = path.resolve(input);
+  if (!fs.existsSync(requested)) throw new Error(`Repository directory does not exist: ${requested}`);
+  const repo = fs.realpathSync(requested);
+  if (!fs.statSync(repo).isDirectory()) throw new Error('--repo must be a directory.');
+  if (fs.realpathSync(git(repo, ['rev-parse', '--show-toplevel'])) !== repo) {
+    throw new Error('--repo must point to the repository root.');
+  }
+  git(repo, ['rev-parse', '--verify', 'HEAD']);
+  if (!git(repo, ['branch', '--show-current'])) throw new Error('Target repository is in detached HEAD state.');
+  if (git(repo, ['diff', '--cached', '--name-only'])) {
+    throw new Error('Target repository has staged changes. Commit or unstage them first.');
+  }
+  return repo;
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return process.stdout.write(HELP);
-  git('.', ['--version']);
+  checkRepo(options.repo);
   throw new Error('Project setup is incomplete.');
 }
 
