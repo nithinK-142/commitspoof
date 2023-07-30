@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   DEFAULTS, LIMITS, VALUE_OPTIONS, BOOLEAN_OPTIONS, HELP_OPTIONS,
-  GIT_ENV_VARIABLES, HELP,
+  GIT_ENV_VARIABLES, COMMIT_HOUR, HELP,
 } = require('./constants');
 
 function parseArgs(args) {
@@ -110,6 +110,20 @@ function getDateRange(options) {
   const end = parseDate(options.end, '--end');
   if (end < start) throw new Error('--end must be on or after --start.');
   return { start, end };
+}
+
+
+function timestamp(day, minute) {
+  const date = new Date(0);
+  date.setFullYear(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
+  date.setHours(COMMIT_HOUR, minute, 0, 0);
+  const offset = -date.getTimezoneOffset();
+  const sign = offset < 0 ? '-' : '+';
+  const pad = value => String(value).padStart(2, '0');
+  const year = String(date.getFullYear()).padStart(4, '0');
+  return `${year}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+    + `T${pad(date.getHours())}:${pad(date.getMinutes())}:00`
+    + `${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
 }
 
 function main() {
