@@ -104,10 +104,19 @@ function parseDate(value, flag) {
   return date;
 }
 
+
+function getDateRange(options) {
+  const start = parseDate(options.start, '--start');
+  const end = parseDate(options.end, '--end');
+  if (end < start) throw new Error('--end must be on or after --start.');
+  return { start, end };
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return process.stdout.write(HELP);
   checkIdentity(options);
+  getDateRange(options);
   checkRepo(options.repo);
   throw new Error('Project setup is incomplete.');
 }
