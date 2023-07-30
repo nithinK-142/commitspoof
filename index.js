@@ -78,6 +78,18 @@ function checkIdentity(options) {
   }
 }
 
+
+function identityEnv(options, date) {
+  return {
+    GIT_AUTHOR_NAME: options.name,
+    GIT_AUTHOR_EMAIL: options.email,
+    GIT_COMMITTER_NAME: options.name,
+    GIT_COMMITTER_EMAIL: options.email,
+    GIT_AUTHOR_DATE: date,
+    GIT_COMMITTER_DATE: date,
+  };
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return process.stdout.write(HELP);
