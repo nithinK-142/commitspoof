@@ -69,9 +69,19 @@ function checkRepo(input) {
   return repo;
 }
 
+
+function checkIdentity(options) {
+  for (const key of ['name', 'email']) {
+    if (!options[key] || /[\r\n\0]/.test(options[key])) throw new Error(`--${key} is required.`);
+    options[key] = options[key].trim();
+    if (!options[key]) throw new Error(`--${key} is required.`);
+  }
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return process.stdout.write(HELP);
+  checkIdentity(options);
   checkRepo(options.repo);
   throw new Error('Project setup is incomplete.');
 }
