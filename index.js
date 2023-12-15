@@ -130,8 +130,14 @@ function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return process.stdout.write(HELP);
   checkIdentity(options);
-  getDateRange(options);
-  checkRepo(options.repo);
+  const { start, end } = getDateRange(options);
+  const repo = checkRepo(options.repo);
+  const days = Math.floor((end - start) / 86400000) + 1;
+  const total = days * options.perDay;
+  console.log(`Target repository: ${repo}`);
+  console.log(`Date range: ${options.start} to ${options.end}`);
+  console.log(`Commits per day: ${options.perDay}`);
+  console.log(`Planned commits: ${total}`);
   throw new Error('Project setup is incomplete.');
 }
 
