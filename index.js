@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   DEFAULTS, LIMITS, VALUE_OPTIONS, BOOLEAN_OPTIONS, HELP_OPTIONS,
-  GIT_ENV_VARIABLES, COMMIT_HOUR, HELP,
+  GIT_ENV_VARIABLES, COMMIT_HOUR, COMMIT_MESSAGE_PREFIX, HELP,
 } = require('./constants');
 
 function parseArgs(args) {
@@ -126,6 +126,12 @@ function timestamp(day, minute) {
     + `${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
 }
 
+
+function createCommit(repo, options, date) {
+  const message = `${COMMIT_MESSAGE_PREFIX} ${date.slice(0, 10)}`;
+  git(repo, ['-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', message], identityEnv(options, date));
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return process.stdout.write(HELP);
@@ -138,7 +144,12 @@ function main() {
   console.log(`Date range: ${options.start} to ${options.end}`);
   console.log(`Commits per day: ${options.perDay}`);
   console.log(`Planned commits: ${total}`);
-  throw new Error('Project setup is incomplete.');
+  for (let day = new Date(start); day <= end; day.setUTCDate(day.getUTCDate() + 1)) {
+    for (let minute = 0; minute < options.perDay; minute += 1) {
+      createCommit(repo, options, timestamp(day, minute));
+    }
+  }
+  console.log(`Created ${days * options.perDay} commits.`);
 }
 
 if (require.main === module) {
