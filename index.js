@@ -144,9 +144,14 @@ function main() {
   console.log(`Date range: ${options.start} to ${options.end}`);
   console.log(`Commits per day: ${options.perDay}`);
   console.log(`Planned commits: ${total}`);
+  if (options.dryRun) return console.log('Dry run: no commits created.');
+  let created = 0;
   for (let day = new Date(start); day <= end; day.setUTCDate(day.getUTCDate() + 1)) {
     for (let minute = 0; minute < options.perDay; minute += 1) {
-      createCommit(repo, options, timestamp(day, minute));
+      const date = timestamp(day, minute);
+      createCommit(repo, options, date);
+      created += 1;
+      console.log(`[${created}/${total}] ${date}`);
     }
   }
   console.log(`Created ${days * options.perDay} commits.`);
