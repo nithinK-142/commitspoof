@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   DEFAULTS, LIMITS, VALUE_OPTIONS, BOOLEAN_OPTIONS, HELP_OPTIONS,
-  GIT_ENV_VARIABLES, COMMIT_HOUR, COMMIT_MESSAGE_PREFIX, HELP,
+  GIT_ENV_VARIABLES, COMMIT_HOUR, COMMIT_MESSAGE_PREFIX, PUSH_REF_PREFIX, HELP,
 } = require('./constants');
 
 function parseArgs(args) {
@@ -51,7 +51,6 @@ function git(repo, args, env = {}) {
   return result.stdout.trim();
 }
 
-
 function checkRepo(input) {
   if (!input) throw new Error('--repo is required.');
   const requested = path.resolve(input);
@@ -69,7 +68,6 @@ function checkRepo(input) {
   return repo;
 }
 
-
 function checkIdentity(options) {
   for (const key of ['name', 'email']) {
     if (!options[key] || /[\r\n\0]/.test(options[key])) throw new Error(`--${key} is required.`);
@@ -77,7 +75,6 @@ function checkIdentity(options) {
     if (!options[key]) throw new Error(`--${key} is required.`);
   }
 }
-
 
 function identityEnv(options, date) {
   return {
@@ -89,7 +86,6 @@ function identityEnv(options, date) {
     GIT_COMMITTER_DATE: date,
   };
 }
-
 
 function parseDate(value, flag) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) throw new Error(`${flag} must use YYYY-MM-DD format.`);
@@ -104,14 +100,12 @@ function parseDate(value, flag) {
   return date;
 }
 
-
 function getDateRange(options) {
   const start = parseDate(options.start, '--start');
   const end = parseDate(options.end, '--end');
   if (end < start) throw new Error('--end must be on or after --start.');
   return { start, end };
 }
-
 
 function timestamp(day, minute) {
   const date = new Date(0);
@@ -126,10 +120,18 @@ function timestamp(day, minute) {
     + `${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
 }
 
-
 function createCommit(repo, options, date) {
   const message = `${COMMIT_MESSAGE_PREFIX} ${date.slice(0, 10)}`;
   git(repo, ['-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', message], identityEnv(options, date));
+}
+
+
+function getDefaultBranch(repo, remote) {
+  if (!git(repo, ['remote']).split('\n').includes(remote)) throw new Error(`Remote not found: ${remote}`);
+  const result = git(repo, ['ls-remote', '--symref', remote, 'HEAD']);
+  const match = result.match(/^ref: refs\/heads\/(.+)\s+HEAD$/m);
+  if (!match) throw new Error(`Could not find the default branch for '${remote}'.`);
+  return match[1];
 }
 
 function main() {
@@ -138,12 +140,14 @@ function main() {
   checkIdentity(options);
   const { start, end } = getDateRange(options);
   const repo = checkRepo(options.repo);
+  const branch = options.push ? getDefaultBranch(repo, options.remote) : null;
   const days = Math.floor((end - start) / 86400000) + 1;
   const total = days * options.perDay;
   console.log(`Target repository: ${repo}`);
   console.log(`Date range: ${options.start} to ${options.end}`);
   console.log(`Commits per day: ${options.perDay}`);
   console.log(`Planned commits: ${total}`);
+  if (branch) console.log(`Push target: ${options.remote}/${branch}`);
   if (options.dryRun) return console.log('Dry run: no commits created.');
   let created = 0;
   for (let day = new Date(start); day <= end; day.setUTCDate(day.getUTCDate() + 1)) {
@@ -154,7 +158,11 @@ function main() {
       console.log(`[${created}/${total}] ${date}`);
     }
   }
-  console.log(`Created ${days * options.perDay} commits.`);
+  console.log(`Created ${created} commits.`);
+  if (branch) {
+    git(repo, ['push', options.remote, `HEAD:${PUSH_REF_PREFIX}${branch}`]);
+    console.log(`Pushed to ${options.remote}/${branch}.`);
+  }
 }
 
 if (require.main === module) {
